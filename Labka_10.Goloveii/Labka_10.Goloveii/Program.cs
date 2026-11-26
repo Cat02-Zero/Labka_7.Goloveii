@@ -1,0 +1,103 @@
+﻿using System;
+using System.Globalization;
+using System.Text;
+
+namespace Labka_10.Goloveii
+{
+    internal class Program
+    {
+        const int Capacity = 100;
+
+        // Сім паралельних масивів: однаковий індекс = один запис
+        static int[] ids = new int[Capacity];                // Код (призначає програма)
+        static string[] names = new string[Capacity];        // Назва
+        static int[] sizeIds = new int[Capacity];            // Код розміру (довідник буде в роботі 12)
+        static double[] prices = new double[Capacity];       // Ціна, грн
+        static int[] prepTimes = new int[Capacity];          // Час приготування, хв
+        static string[] compositions = new string[Capacity]; // Склад
+        static bool[] vegetarian = new bool[Capacity];       // Чи вегетаріанська
+
+        static int count = 0;  // Скільки комірок зайнято
+        static int nextId = 1; // Наступний код
+
+        static void Main(string[] args)
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+            bool running = true;
+
+            while (running)
+            {
+                ShowMenu();
+                string choice = (Console.ReadLine() ?? "").Trim();
+                Console.WriteLine();
+
+                switch (choice)
+                {
+                    case "1": ShowAll(); Pause(); break;
+                    case "2":
+                    case "3":
+                    case "4":
+                    case "5":
+                    case "6":
+                    case "7":
+                    case "8":
+                    case "9":
+                    case "10":
+                        ShowNotReady(); Pause(); break;
+                    case "0": running = false; ShowGoodbye(); break;
+                    default: ShowUnknownChoice(); Pause(); break;
+                }
+            }
+        }
+
+        // ---------- Меню ----------
+        static void ShowMenu()
+        {
+            Console.WriteLine("=== Піцерія: меню ===");
+            Console.WriteLine("1 — показати всі записи");
+            Console.WriteLine("2 — додати запис");
+            Console.WriteLine("3 — знайти за умовою");
+            Console.WriteLine("4 — змінити запис");
+            Console.WriteLine("5 — видалити запис");
+            Console.WriteLine("6 — зведена таблиця");
+            Console.WriteLine("7 — зберегти у файл");
+            Console.WriteLine("8 — завантажити з файлу");
+            Console.WriteLine("9 — експорт у CSV");
+            Console.WriteLine("10 — заповнити тестовими даними");
+            Console.WriteLine("0 — вихід");
+            Console.Write("Ваш вибір: ");
+        }
+
+        static void ShowGoodbye() => Console.WriteLine("До побачення.");
+
+        static void ShowUnknownChoice() => Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
+
+        static void ShowNotReady() => Console.WriteLine("Поки не зроблено.");
+
+        // Пауза й очищення екрана
+        static void Pause()
+        {
+            Console.WriteLine("\nНатисніть будь-яку клавішу...");
+            Console.ReadKey(true);
+            Console.Clear();
+        }
+
+        // ---------- Виведення таблицею ----------
+        static void ShowAll()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Записів поки немає.");
+                return;
+            }
+
+            Console.WriteLine($"{"№",4}{"Назва",-18}{"Розмір",8}{"Ціна",10}{"Хв",5}  {"Склад",-40}{"Вегет.",8}");
+            for (int i = 0; i < count; i++) // До count, а не до Capacity
+            {
+                string mark = vegetarian[i] ? "так" : "ні";
+                Console.WriteLine($"{ids[i],4}{names[i],-18}{sizeIds[i],8}{prices[i],10:F2}{prepTimes[i],5}  {compositions[i],-40}{mark,8}");
+            }
+            Console.WriteLine($"\nЗаписів: {count}.");
+        }
+    }
+}

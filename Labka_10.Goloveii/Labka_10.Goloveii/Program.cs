@@ -42,8 +42,8 @@ namespace Labka_10.Goloveii
                     case "7":
                     case "8":
                     case "9":
-                    case "10":
                         ShowNotReady(); Pause(); break;
+                    case "10": FillDemo(); Pause(); break;
                     case "0": running = false; ShowGoodbye(); break;
                     default: ShowUnknownChoice(); Pause(); break;
                 }
@@ -121,6 +121,18 @@ namespace Labka_10.Goloveii
             Console.WriteLine($"Додано позицію №{ids[count - 1]}. Зайнято {count} з {Capacity}.");
         }
 
+        // Готові записи без запитань
+        static void FillDemo()
+        {
+            Store("Маргарита", 2, 189, 15, "Томатний соус, моцарела, базилік", true);
+            Store("Пепероні", 3, 249, 18, "Томатний соус, моцарела, пепероні", false);
+            Store("Чотири сири", 2, 279.5, 20, "Моцарела, горгонзола, пармезан, чеддер", true);
+            Store("Гавайська", 3, 259, 18, "Томатний соус, моцарела, шинка, ананас", false);
+            Store("Диявола", 4, 299, 22, "Томатний соус, салямі, перець чилі", false);
+            Store("Вегетаріанська", 2, 219, 16, "Томатний соус, гриби, перець, оливки", true);
+            Console.WriteLine($"Тестові дані додано. Зайнято {count} з {Capacity}.");
+        }
+
         // ---------- Введення з перевіркою ----------
         static string ReadText(string prompt, int minLength)
         {
@@ -169,6 +181,18 @@ namespace Labka_10.Goloveii
             }
         }
 
+        // ---------- Підсумок ----------
+        // Повертає середній чек (середню ціну позиції); нічого не виводить
+        static double CalculateAverageCheck(double[] values, int itemCount)
+        {
+            if (itemCount == 0) return 0; // Без ділення на нуль
+
+            double sum = 0;
+            for (int i = 0; i < itemCount; i++)
+                sum += values[i];
+            return sum / itemCount;
+        }
+
         // ---------- Виведення таблицею ----------
         static void ShowAll()
         {
@@ -185,6 +209,7 @@ namespace Labka_10.Goloveii
                 Console.WriteLine($"{ids[i],4}{names[i],-18}{sizeIds[i],8}{prices[i],10:F2}{prepTimes[i],5}  {compositions[i],-40}{mark,8}");
             }
             Console.WriteLine($"\nЗаписів: {count}.");
+            Console.WriteLine($"Середній чек: {CalculateAverageCheck(prices, count):F2} грн.");
         }
     }
 }

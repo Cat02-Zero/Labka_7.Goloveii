@@ -34,7 +34,7 @@ namespace Labka_10.Goloveii
                 switch (choice)
                 {
                     case "1": ShowAll(); Pause(); break;
-                    case "2":
+                    case "2": AddItem(); Pause(); break;
                     case "3":
                     case "4":
                     case "5":
@@ -80,6 +80,93 @@ namespace Labka_10.Goloveii
             Console.WriteLine("\nНатисніть будь-яку клавішу...");
             Console.ReadKey(true);
             Console.Clear();
+        }
+
+        // ---------- Запис у сховище ----------
+        // Єдине місце, де заповнюються всі сім масивів
+        static bool Store(string name, int sizeId, double price, int prepTime, string composition, bool isVegetarian)
+        {
+            if (count == Capacity) return false; // Перевірка до запису
+
+            ids[count] = nextId;
+            names[count] = name;
+            sizeIds[count] = sizeId;
+            prices[count] = price;
+            prepTimes[count] = prepTime;
+            compositions[count] = composition;
+            vegetarian[count] = isVegetarian;
+
+            count++;  // Після присвоєнь
+            nextId++;
+            return true;
+        }
+
+        static void AddItem()
+        {
+            if (count == Capacity)
+            {
+                Console.WriteLine("Сховище заповнене, місця немає.");
+                return;
+            }
+
+            // Спершу збираємо всі поля в змінні, потім пишемо в масиви
+            string name = ReadText("Назва: ", 2);
+            int sizeId = ReadInt("Код розміру (1–4): ", 1, 4);
+            double price = ReadDouble("Ціна, грн (0–10000): ", 0, 10000);
+            int prepTime = ReadInt("Час приготування, хв (1–180): ", 1, 180);
+            string composition = ReadText("Склад: ", 1);
+            bool isVegetarian = ReadYesNo("Вегетаріанська? (так/ні): ");
+
+            Store(name, sizeId, price, prepTime, composition, isVegetarian);
+            Console.WriteLine($"Додано позицію №{ids[count - 1]}. Зайнято {count} з {Capacity}.");
+        }
+
+        // ---------- Введення з перевіркою ----------
+        static string ReadText(string prompt, int minLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim();
+                if (text.Length >= minLength) return text;
+                Console.WriteLine($"Помилка: потрібно щонайменше {minLength} симв.");
+            }
+        }
+
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                if (int.TryParse(Console.ReadLine(), out int value) && value >= min && value <= max)
+                    return value;
+                Console.WriteLine($"Помилка: потрібне ціле число від {min} до {max}.");
+            }
+        }
+
+        static double ReadDouble(string prompt, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim().Replace(',', '.'); // Кома або крапка
+                if (double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double value)
+                    && value >= min && value <= max)
+                    return value;
+                Console.WriteLine($"Помилка: потрібне число від {min} до {max}.");
+            }
+        }
+
+        static bool ReadYesNo(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string answer = (Console.ReadLine() ?? "").Trim().ToLower();
+                if (answer == "так") return true;
+                if (answer == "ні") return false;
+                Console.WriteLine("Помилка: введіть «так» або «ні».");
+            }
         }
 
         // ---------- Виведення таблицею ----------

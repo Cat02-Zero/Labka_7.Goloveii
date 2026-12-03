@@ -42,8 +42,8 @@ namespace Labka_11.Goloveii
                     case "7":
                     case "8":
                     case "9":
-                    case "11":
                         ShowNotReady(); Pause(); break;
+                    case "11": ShowSummary(); Pause(); break;
                     case "10": FillDemo(); Pause(); break;
                     case "0": running = false; ShowGoodbye(); break;
                     default: ShowUnknownChoice(); Pause(); break;
@@ -372,6 +372,49 @@ namespace Labka_11.Goloveii
 
             count--; // Остання комірка тепер поза count
             Console.WriteLine($"Позицію №{id} видалено. Лишилося записів: {count}.");
+        }
+
+        // ---------- Підсумки за один прохід ----------
+        // Усе рахується в одному циклі, результати віддаються через out
+        static void CalculateSummary(double[] values, int[] codes, bool[] flags, int itemCount,
+            out double min, out int minId, out double max, out int maxId, out double average, out int flagCount)
+        {
+            min = max = average = 0;
+            minId = maxId = 0;
+            flagCount = 0;
+            if (itemCount == 0) return; // Порожнє сховище: нулі, без NaN
+
+            min = max = values[0]; // Початок з першого елемента, а не з нуля
+            minId = maxId = codes[0];
+            double sum = 0;
+
+            for (int i = 0; i < itemCount; i++)
+            {
+                sum += values[i];
+                if (values[i] < min) { min = values[i]; minId = codes[i]; }
+                if (values[i] > max) { max = values[i]; maxId = codes[i]; }
+                if (flags[i]) flagCount++;
+            }
+
+            average = sum / itemCount; // itemCount > 0
+        }
+
+        static void ShowSummary()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє, підсумків немає.");
+                return;
+            }
+
+            CalculateSummary(prices, ids, vegetarian, count,
+                out double min, out int minId, out double max, out int maxId, out double average, out int vegCount);
+
+            Console.WriteLine($"Записів: {count}");
+            Console.WriteLine($"Середній чек (середня ціна): {average:F2} грн");
+            Console.WriteLine($"Найдешевша позиція: №{minId}, {min:F2} грн");
+            Console.WriteLine($"Найдорожча позиція: №{maxId}, {max:F2} грн");
+            Console.WriteLine($"Вегетаріанських позицій: {vegCount}");
         }
 
         // ---------- Виведення таблицею ----------

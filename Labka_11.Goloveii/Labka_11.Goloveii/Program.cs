@@ -36,8 +36,8 @@ namespace Labka_11.Goloveii
                     case "1": ShowAll(); Pause(); break;
                     case "2": AddItem(); Pause(); break;
                     case "3": SearchMenu(); Pause(); break;
-                    case "4":
-                    case "5":
+                    case "4": EditItem(); Pause(); break;
+                    case "5": DeleteItem(); Pause(); break;
                     case "6":
                     case "7":
                     case "8":
@@ -182,6 +182,58 @@ namespace Labka_11.Goloveii
             }
         }
 
+        // Варіанти для зміни запису: порожній Enter лишає поточне значення
+        static string ReadTextOrKeep(string prompt, string current, int minLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim();
+                if (text.Length == 0) return current;
+                if (text.Length >= minLength) return text;
+                Console.WriteLine($"Помилка: потрібно щонайменше {minLength} симв.");
+            }
+        }
+
+        static int ReadIntOrKeep(string prompt, int current, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim();
+                if (text.Length == 0) return current;
+                if (int.TryParse(text, out int value) && value >= min && value <= max) return value;
+                Console.WriteLine($"Помилка: потрібне ціле число від {min} до {max}.");
+            }
+        }
+
+        static double ReadDoubleOrKeep(string prompt, double current, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim().Replace(',', '.');
+                if (text.Length == 0) return current;
+                if (double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double value)
+                    && value >= min && value <= max)
+                    return value;
+                Console.WriteLine($"Помилка: потрібне число від {min} до {max}.");
+            }
+        }
+
+        static bool ReadYesNoOrKeep(string prompt, bool current)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string answer = (Console.ReadLine() ?? "").Trim().ToLower();
+                if (answer.Length == 0) return current;
+                if (answer == "так") return true;
+                if (answer == "ні") return false;
+                Console.WriteLine("Помилка: введіть «так» або «ні».");
+            }
+        }
+
         // ---------- Пошук ----------
         // Повертає індекс за номером запису або -1
         static int FindIndexById(int[] codes, int itemCount, int id)
@@ -208,7 +260,7 @@ namespace Labka_11.Goloveii
             else SearchByPrice();
         }
 
-        // Поки що чутливий до регістру 
+        // Поки що чутливий до регістру
         static void SearchByName()
         {
             string query = ReadText("Частина назви: ", 1);
@@ -252,6 +304,74 @@ namespace Labka_11.Goloveii
 
             if (found == 0) Console.WriteLine("Нічого не знайдено.");
             else Console.WriteLine($"\nЗнайдено: {found}.");
+        }
+
+        // ---------- Зміна запису ----------
+        static void EditItem()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Номер позиції: ", 1, 1000000);
+            int index = FindIndexById(ids, count, id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Позиції №{id} немає.");
+                return;
+            }
+
+            Console.WriteLine("Порожній Enter лишає поле без змін. Номер не редагується.");
+            names[index] = ReadTextOrKeep($"Назва [{names[index]}]: ", names[index], 2);
+            sizeIds[index] = ReadIntOrKeep($"Код розміру [{sizeIds[index]}]: ", sizeIds[index], 1, 4);
+            prices[index] = ReadDoubleOrKeep($"Ціна [{prices[index]:F2}]: ", prices[index], 0, 10000);
+            prepTimes[index] = ReadIntOrKeep($"Час, хв [{prepTimes[index]}]: ", prepTimes[index], 1, 180);
+            compositions[index] = ReadTextOrKeep($"Склад [{compositions[index]}]: ", compositions[index], 1);
+            vegetarian[index] = ReadYesNoOrKeep($"Вегетаріанська [{(vegetarian[index] ? "так" : "ні")}]: ", vegetarian[index]);
+            Console.WriteLine($"Позицію №{id} змінено.");
+        }
+
+        // ---------- Видалення зі зсувом ----------
+        static void DeleteItem()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Номер позиції: ", 1, 1000000);
+            int index = FindIndexById(ids, count, id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Позиції №{id} немає.");
+                return;
+            }
+
+            if (!ReadYesNo($"Видалити позицію №{id} ({names[index]})? (так/ні): "))
+            {
+                Console.WriteLine("Скасовано.");
+                return;
+            }
+
+            // Зсув уліво в усіх сімох масивах; цикл до count - 1, бо береться i + 1
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                names[i] = names[i + 1];
+                sizeIds[i] = sizeIds[i + 1];
+                prices[i] = prices[i + 1];
+                prepTimes[i] = prepTimes[i + 1];
+                compositions[i] = compositions[i + 1];
+                vegetarian[i] = vegetarian[i + 1];
+            }
+
+            count--; // Остання комірка тепер поза count
+            Console.WriteLine($"Позицію №{id} видалено. Лишилося записів: {count}.");
         }
 
         // ---------- Виведення таблицею ----------

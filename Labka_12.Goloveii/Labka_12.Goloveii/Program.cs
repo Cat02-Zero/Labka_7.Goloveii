@@ -29,6 +29,9 @@ namespace Labka_12.Goloveii
         static int catCount = 0;  // Скільки комірок довідника зайнято
         static int nextCatId = 1; // Наступний код розміру
 
+        // Стовпці зведеної таблиці: проміжки часу приготування
+        static string[] pivotColNames = { "до 16 хв", "17–19 хв", "від 20 хв" };
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -47,7 +50,7 @@ namespace Labka_12.Goloveii
                     case "3": SearchMenu(); Pause(); break;
                     case "4": EditItem(); Pause(); break;
                     case "5": DeleteItem(); Pause(); break;
-                    case "6":
+                    case "6": ShowPivot(); Pause(); break;
                     case "7":
                     case "8":
                     case "9":
@@ -624,6 +627,115 @@ namespace Labka_12.Goloveii
             Console.WriteLine($"Найдешевша позиція: №{minId}, {min:F2} грн");
             Console.WriteLine($"Найдорожча позиція: №{maxId}, {max:F2} грн");
             Console.WriteLine($"Вегетаріанських позицій: {vegCount}");
+        }
+
+        // ---------- Зведена таблиця ----------
+        // Рядки — розміри з довідника, стовпці — проміжки часу приготування.
+        // Режим 1 — кількість записів, режим 2 — сума цін. Один метод, режим — параметр.
+        // Нічого не виводить: тільки рахує й повертає сітку.
+        static double[,] BuildGrid(int mode)
+        {
+            double[,] grid = new double[catCount, pivotColNames.Length];
+
+            for (int k = 0; k < count; k++)
+            {
+                int row = CategoryIndex(sizeIds[k]); // Позиція розміру в довіднику
+                int col = PrepColumn(prepTimes[k]);  // Індекс проміжку часу
+
+                if (row >= 0) // Код неіснуючого розміру пропускаємо
+                {
+                    grid[row, col] += mode == 1 ? 1 : prices[k];
+                }
+            }
+
+            return grid;
+        }
+
+        // Час приготування -> індекс стовпця (0, 1 або 2)
+        static int PrepColumn(int minutes)
+        {
+            if (minutes <= 16) return 0;
+            if (minutes <= 19) return 1;
+            return 2;
+        }
+
+        static void ShowPivot()
+        {
+            if (catCount == 0)
+            {
+                Console.WriteLine("Довідник порожній, зведену таблицю будувати нема з чого.");
+                return;
+            }
+
+            if (count == 0)
+            {
+                Console.WriteLine("Записів поки немає, зведена таблиця порожня.");
+                return;
+            }
+
+            Console.WriteLine("1 — кількість записів");
+            Console.WriteLine("2 — сума цін, грн");
+            int mode = ReadInt("Що показувати: ", 1, 2);
+            Console.WriteLine();
+
+            PrintPivot(BuildGrid(mode), mode);
+
+            // Записи з кодом, якого немає в довіднику, у таблицю не потрапляють
+            int skipped = 0;
+            for (int k = 0; k < count; k++)
+            {
+                if (CategoryIndex(sizeIds[k]) < 0) skipped++;
+            }
+            if (skipped > 0)
+                Console.WriteLine($"Записів без розміру в довіднику: {skipped} (у таблицю не входять).");
+        }
+
+        // Виведення сітки з підсумками: стовпець праворуч, рядок знизу, загальний підсумок у куті
+        static void PrintPivot(double[,] grid, int mode)
+        {
+            int rows = grid.GetLength(0); // Кількість рядків, а не grid.Length
+            int cols = grid.GetLength(1);
+            string format = mode == 1 ? "F0" : "F2";
+
+            Console.WriteLine(mode == 1
+                ? "Кількість записів: розмір і час приготування"
+                : "Сума цін, грн: розмір і час приготування");
+
+            Console.Write($"{"Розмір",-14}");
+            for (int j = 0; j < cols; j++) Console.Write($"{pivotColNames[j],11}");
+            Console.WriteLine($"{"Разом",11}");
+
+            double[] colTotals = new double[cols]; // Накопичуються через усю таблицю
+            double grandTotal = 0;
+
+            for (int i = 0; i < rows; i++)
+            {
+                double rowTotal = 0; // Свій для кожного рядка
+                Console.Write($"{catNames[i],-14}");
+
+                for (int j = 0; j < cols; j++)
+                {
+                    Console.Write($"{grid[i, j].ToString(format),11}");
+                    rowTotal += grid[i, j];
+                    colTotals[j] += grid[i, j];
+                }
+
+                Console.WriteLine($"{rowTotal.ToString(format),11}"); // Після внутрішнього циклу
+                grandTotal += rowTotal; // Сума підсумків рядків
+            }
+
+            double colSum = 0; // Сума підсумків стовпців
+            Console.Write($"{"Разом",-14}");
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write($"{colTotals[j].ToString(format),11}");
+                colSum += colTotals[j];
+            }
+            Console.WriteLine($"{grandTotal.ToString(format),11}");
+
+            Console.WriteLine();
+            Console.WriteLine($"Перевірка: сума підсумків рядків = {grandTotal.ToString(format)}, сума підсумків стовпців = {colSum.ToString(format)}.");
+            Console.WriteLine(Math.Abs(grandTotal - colSum) < 0.005 ? "Суми збіглися." : "Помилка: суми не збіглися.");
         }
 
         // ---------- Виведення таблицею ----------

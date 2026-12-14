@@ -122,8 +122,15 @@ namespace Labka_12.Goloveii
                 return;
             }
 
+            // Без активних розмірів запис не можна створити: нічого обирати
+            if (CountActive() == 0)
+            {
+                Console.WriteLine("Немає активних розмірів. Спершу додайте їх у довіднику (пункт 12).");
+                return;
+            }
+
             string name = ReadText("Назва: ", 2);
-            int sizeId = ReadInt("Код розміру (1–4): ", 1, 4);
+            int sizeId = ChooseCategory(0); // Перелік активних розмірів і вибір коду
             double price = ReadDouble("Ціна, грн (0–10000): ", 0, 10000);
             int prepTime = ReadInt("Час приготування, хв (1–180): ", 1, 180);
             string composition = ReadText("Склад: ", 1);
@@ -133,15 +140,26 @@ namespace Labka_12.Goloveii
             Console.WriteLine($"Додано позицію №{ids[count - 1]}. Зайнято {count} з {Capacity}.");
         }
 
-        // Готові записи без запитань
+        // Готові записи без запитань; розміри беруться з довідника за назвою
         static void FillDemo()
         {
-            Store("Маргарита", 2, 189, 15, "Томатний соус, моцарела, базилік", true);
-            Store("Пепероні", 3, 249, 18, "Томатний соус, моцарела, пепероні", false);
-            Store("Чотири сири", 2, 279.5, 20, "Моцарела, горгонзола, пармезан, чеддер", true);
-            Store("Гавайська", 3, 259, 18, "Томатний соус, моцарела, шинка, ананас", false);
-            Store("Диявола", 4, 299, 22, "Томатний соус, салямі, перець чилі", false);
-            Store("Вегетаріанська", 2, 219, 16, "Томатний соус, гриби, перець, оливки", true);
+            int small = EnsureCategory("Мала");
+            int medium = EnsureCategory("Середня");
+            int large = EnsureCategory("Велика");
+            int family = EnsureCategory("Сімейна");
+
+            if (small < 0 || medium < 0 || large < 0 || family < 0)
+            {
+                Console.WriteLine("Довідник заповнений, тестові дані не додано.");
+                return;
+            }
+
+            Store("Маргарита", medium, 189, 15, "Томатний соус, моцарела, базилік", true);
+            Store("Пепероні", large, 249, 18, "Томатний соус, моцарела, пепероні", false);
+            Store("Чотири сири", medium, 279.5, 20, "Моцарела, горгонзола, пармезан, чеддер", true);
+            Store("Гавайська", large, 259, 18, "Томатний соус, моцарела, шинка, ананас", false);
+            Store("Диявола", family, 299, 22, "Томатний соус, салямі, перець чилі", false);
+            Store("Вегетаріанська", medium, 219, 16, "Томатний соус, гриби, перець, оливки", true);
             Console.WriteLine($"Тестові дані додано. Зайнято {count} з {Capacity}.");
         }
 
@@ -171,6 +189,14 @@ namespace Labka_12.Goloveii
             return id;
         }
 
+        // Код існуючого розміру за назвою; якщо такого ще немає, розмір додається
+        static int EnsureCategory(string name)
+        {
+            int index = FindCategoryByName(name);
+            if (index >= 0) return catIds[index];
+            return StoreCategory(name);
+        }
+
         // Позиція розміру в довіднику за кодом; -1, якщо коду немає
         static int CategoryIndex(int id)
         {
@@ -189,18 +215,32 @@ namespace Labka_12.Goloveii
             return "(невідома)"; // Код вказує на неіснуючу позицію
         }
 
+        static int CountActive()
+        {
+            int active = 0;
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catActive[i]) active++;
+            }
+            return active;
+        }
+
         static void CategoryMenu()
         {
             Console.WriteLine("=== Довідник розмірів ===");
             Console.WriteLine("1 — показати всі");
             Console.WriteLine("2 — додати розмір");
+            Console.WriteLine("3 — вимкнути розмір");
+            Console.WriteLine("4 — увімкнути розмір");
             Console.WriteLine("0 — назад");
-            int mode = ReadInt("Ваш вибір: ", 0, 2);
+            int mode = ReadInt("Ваш вибір: ", 0, 4);
 
             switch (mode)
             {
                 case 1: ShowCategories(); break;
                 case 2: AddCategory(); break;
+                case 3: SetCategoryActive(false); break;
+                case 4: SetCategoryActive(true); break;
             }
         }
 
@@ -236,6 +276,70 @@ namespace Labka_12.Goloveii
             for (int i = 0; i < catCount; i++)
             {
                 Console.WriteLine($"{catIds[i],4}  {catNames[i],-14}{(catActive[i] ? "активний" : "вимкнений"),-10}");
+            }
+        }
+
+        // Вимкнення й повернення розміру: позиція не видаляється, а лише змінює прапорець
+        static void SetCategoryActive(bool active)
+        {
+            if (catCount == 0)
+            {
+                Console.WriteLine("Довідник порожній.");
+                return;
+            }
+
+            ShowCategories();
+            int id = ReadInt("Код розміру: ", 1, 1000000);
+            int index = CategoryIndex(id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Розміру №{id} немає.");
+                return;
+            }
+
+            if (catActive[index] == active)
+            {
+                Console.WriteLine(active ? "Розмір уже активний." : "Розмір уже вимкнений.");
+                return;
+            }
+
+            catActive[index] = active;
+            Console.WriteLine(active
+                ? $"Розмір №{id} ({catNames[index]}) увімкнено."
+                : $"Розмір №{id} ({catNames[index]}) вимкнено.");
+        }
+
+        // Показує активні розміри й питає код. Якщо current > 0, порожній Enter лишає поточний код.
+        // Код приймається, лише якщо такий розмір існує й не вимкнений.
+        static int ChooseCategory(int current)
+        {
+            if (CountActive() == 0)
+            {
+                Console.WriteLine("Активних розмірів немає, код розміру лишається без змін.");
+                return current;
+            }
+
+            Console.WriteLine("Доступні розміри:");
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catActive[i]) Console.WriteLine($"  {catIds[i]} — {catNames[i]}");
+            }
+
+            while (true)
+            {
+                if (current > 0) Console.Write($"Код розміру [{current} — {CategoryName(current)}]: ");
+                else Console.Write("Код розміру: ");
+
+                string text = (Console.ReadLine() ?? "").Trim();
+                if (current > 0 && text.Length == 0) return current;
+
+                if (int.TryParse(text, out int id))
+                {
+                    int index = CategoryIndex(id);
+                    if (index >= 0 && catActive[index]) return id;
+                }
+                Console.WriteLine("Помилка: оберіть код зі списку.");
             }
         }
 
@@ -431,7 +535,7 @@ namespace Labka_12.Goloveii
 
             Console.WriteLine("Порожній Enter лишає поле без змін. Номер не редагується.");
             names[index] = ReadTextOrKeep($"Назва [{names[index]}]: ", names[index], 2);
-            sizeIds[index] = ReadIntOrKeep($"Код розміру [{sizeIds[index]}]: ", sizeIds[index], 1, 4);
+            sizeIds[index] = ChooseCategory(sizeIds[index]);
             prices[index] = ReadDoubleOrKeep($"Ціна [{prices[index]:F2}]: ", prices[index], 0, 10000);
             prepTimes[index] = ReadIntOrKeep($"Час, хв [{prepTimes[index]}]: ", prepTimes[index], 1, 180);
             compositions[index] = ReadTextOrKeep($"Склад [{compositions[index]}]: ", compositions[index], 1);
@@ -536,13 +640,13 @@ namespace Labka_12.Goloveii
 
         static void PrintHeader()
         {
-            Console.WriteLine($"{"№",4}{"Назва",-18}{"Розмір",8}{"Ціна",10}{"Хв",5}  {"Склад",-40}{"Вегет.",8}");
+            Console.WriteLine($"{"№",4}{"Назва",-18}{"Розмір",-10}{"Ціна",10}{"Хв",5}  {"Склад",-40}{"Вегет.",8}");
         }
 
         static void PrintRow(int i)
         {
             string mark = vegetarian[i] ? "так" : "ні";
-            Console.WriteLine($"{ids[i],4}{names[i],-18}{sizeIds[i],8}{prices[i],10:F2}{prepTimes[i],5}  {compositions[i],-40}{mark,8}");
+            Console.WriteLine($"{ids[i],4}{names[i],-18}{CategoryName(sizeIds[i]),-10}{prices[i],10:F2}{prepTimes[i],5}  {compositions[i],-40}{mark,8}");
         }
 
         static void ShowAll()

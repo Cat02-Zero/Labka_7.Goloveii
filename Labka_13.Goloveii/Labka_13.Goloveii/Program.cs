@@ -566,37 +566,67 @@ namespace Labka_13.Goloveii
                 return;
             }
 
-            Console.WriteLine("1 — за частиною назви");
+            Console.WriteLine("1 — за текстом (назва, склад, розмір)");
             Console.WriteLine("2 — за діапазоном ціни");
             int mode = ReadInt("Ваш вибір: ", 1, 2);
-            if (mode == 1) SearchByName();
+            if (mode == 1) SearchByText();
             else SearchByPrice();
         }
 
-        // Пошук за частиною назви без урахування регістру й зайвих пробілів
-        static void SearchByName()
+        // Пошук в усіх текстових полях (назва, склад, розмір) без урахування регістру.
+        // Поруч із результатом показується, у яких полях знайшлося.
+        static void SearchByText()
         {
-            Console.Write("Частина назви: ");
-            string query = Normalize(Console.ReadLine()); // Запит нормалізується так само, як збережені значення
+            Console.Write("Запит: ");
+            string query = Normalize(Console.ReadLine());
             if (query.Length == 0)
             {
                 Console.WriteLine("Нічого шукати.");
                 return;
             }
 
+            Console.WriteLine("1 — шукати будь-де в значенні");
+            Console.WriteLine("2 — шукати з початку значення");
+            bool fromStart = ReadInt("Режим: ", 1, 2) == 2;
+
             int found = 0;
             for (int i = 0; i < count; i++)
             {
-                if (names[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                string fields = MatchedFields(i, query, fromStart);
+                if (fields.Length > 0)
                 {
-                    if (found == 0) PrintHeader(); // Шапка лише коли є що показати
+                    if (found == 0) PrintHeader();
                     PrintRow(i);
+                    Console.WriteLine($"      збіг: {fields}");
                     found++;
                 }
             }
 
             if (found == 0) Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
             else Console.WriteLine($"\nЗнайдено записів: {found}.");
+        }
+
+        // Назви полів запису i, у яких є збіг із запитом
+        static string MatchedFields(int i, string query, bool fromStart)
+        {
+            string fields = "";
+            if (TextMatches(names[i], query, fromStart)) fields = "назва";
+            if (TextMatches(compositions[i], query, fromStart)) fields = AppendField(fields, "склад");
+            if (TextMatches(CategoryName(sizeIds[i]), query, fromStart)) fields = AppendField(fields, "розмір");
+            return fields;
+        }
+
+        // Режим «з початку» — StartsWith, режим «будь-де» — IndexOf; регістр не враховується
+        static bool TextMatches(string field, string query, bool fromStart)
+        {
+            if (fromStart) return field.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+            return field.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        static string AppendField(string list, string field)
+        {
+            if (list.Length == 0) return field;
+            return list + ", " + field;
         }
 
         static void SearchByPrice()

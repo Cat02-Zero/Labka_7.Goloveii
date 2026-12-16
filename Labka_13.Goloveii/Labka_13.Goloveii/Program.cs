@@ -288,7 +288,7 @@ namespace Labka_13.Goloveii
             Console.WriteLine($"{"Код",4}  {"Назва",-14}{"Стан",-10}");
             for (int i = 0; i < catCount; i++)
             {
-                Console.WriteLine($"{catIds[i],4}  {catNames[i],-14}{(catActive[i] ? "активний" : "вимкнений"),-10}");
+                Console.WriteLine($"{catIds[i],4}  {Fit(catNames[i], 13)} {(catActive[i] ? "активний" : "вимкнений"),-10}");
             }
         }
 
@@ -403,6 +403,13 @@ namespace Labka_13.Goloveii
             if (kind == KindComposition && !LooksLikeComposition(value))
                 return "Помилка: лише літери, пробіли, коми, крапки, дефіси й апострофи.";
             return "";
+        }
+
+        // Обрізає задовге значення з «…» і доповнює закоротке пробілами до width
+        static string Fit(string value, int width)
+        {
+            if (value.Length <= width) return value.PadRight(width); // Перевірка до Substring
+            return value.Substring(0, width - 1) + "…";
         }
 
         // ---------- Введення з перевіркою ----------
@@ -566,15 +573,21 @@ namespace Labka_13.Goloveii
             else SearchByPrice();
         }
 
-        // Поки що чутливий до регістру
+        // Пошук за частиною назви без урахування регістру й зайвих пробілів
         static void SearchByName()
         {
-            string query = ReadText("Частина назви: ", 1, NameMax);
-            int found = 0;
+            Console.Write("Частина назви: ");
+            string query = Normalize(Console.ReadLine()); // Запит нормалізується так само, як збережені значення
+            if (query.Length == 0)
+            {
+                Console.WriteLine("Нічого шукати.");
+                return;
+            }
 
+            int found = 0;
             for (int i = 0; i < count; i++)
             {
-                if (names[i].Contains(query))
+                if (names[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     if (found == 0) PrintHeader(); // Шапка лише коли є що показати
                     PrintRow(i);
@@ -582,8 +595,8 @@ namespace Labka_13.Goloveii
                 }
             }
 
-            if (found == 0) Console.WriteLine("Нічого не знайдено.");
-            else Console.WriteLine($"\nЗнайдено: {found}.");
+            if (found == 0) Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
+            else Console.WriteLine($"\nЗнайдено записів: {found}.");
         }
 
         static void SearchByPrice()
@@ -805,7 +818,7 @@ namespace Labka_13.Goloveii
             for (int i = 0; i < rows; i++)
             {
                 double rowTotal = 0; // Свій для кожного рядка
-                Console.Write($"{catNames[i],-14}");
+                Console.Write(Fit(catNames[i], 13) + " ");
 
                 for (int j = 0; j < cols; j++)
                 {
@@ -852,7 +865,10 @@ namespace Labka_13.Goloveii
         static void PrintRow(int i)
         {
             string mark = vegetarian[i] ? "так" : "ні";
-            Console.WriteLine($"{ids[i],4}{names[i],-18}{CategoryName(sizeIds[i]),-10}{prices[i],10:F2}{prepTimes[i],5}  {compositions[i],-40}{mark,8}");
+            string name = Fit(names[i], 17) + " ";                  // Назва не розсуває стовпці
+            string size = Fit(CategoryName(sizeIds[i]), 9) + " ";
+            string composition = Fit(compositions[i], 40);
+            Console.WriteLine($"{ids[i],4}{name}{size}{prices[i],10:F2}{prepTimes[i],5}  {composition}{mark,8}");
         }
 
         static void ShowAll()

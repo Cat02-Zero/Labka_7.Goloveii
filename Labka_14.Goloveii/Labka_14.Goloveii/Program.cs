@@ -18,6 +18,13 @@ namespace Labka_14.Goloveii
         const int KindAny = 0;         // без перевірки змісту
         const int KindName = 1;        // літери, пробіли, дефіси, апострофи
         const int KindComposition = 2; // те саме, плюс коми й крапки
+        const int KindLogin = 3;       // літери, цифри, підкреслення
+
+        // Користувачі
+        const int UserCapacity = 20;
+        const int MinPasswordLength = 4;
+        const string RoleAdmin = "адміністратор";
+        const string RoleUser = "користувач";
 
         // Сім паралельних масивів: однаковий індекс = один запис
         static int[] ids = new int[Capacity];                // Код (призначає програма)
@@ -42,14 +49,34 @@ namespace Labka_14.Goloveii
         // Стовпці зведеної таблиці: проміжки часу приготування
         static string[] pivotColNames = { "до 16 хв", "17–19 хв", "від 20 хв" };
 
+        // Користувачі: шість паралельних масивів
+        static int[] userIds = new int[UserCapacity];            // Код користувача
+        static string[] logins = new string[UserCapacity];       // Логін
+        static int[] hashes = new int[UserCapacity];             // Відбиток пароля (самого пароля ніде немає)
+        static string[] fullNames = new string[UserCapacity];    // Прізвище та ім'я
+        static string[] roles = new string[UserCapacity];        // Роль
+        static bool[] userActive = new bool[UserCapacity];       // Чи активний
+
+        static int userCount = 0;  // Скільки комірок користувачів зайнято
+        static int nextUserId = 1; // Наступний код користувача
+        static int currentUser = -1; // Індекс того, хто увійшов; -1 — ніхто
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
-            bool running = true;
 
+            CreateFirstAdmin(); // Порожнє сховище користувачів: програма сама створює адміністратора
+
+            bool running = true;
             while (running)
             {
+                if (currentUser < 0) // До входу доступні лише вхід і реєстрація
+                {
+                    running = StartScreen();
+                    continue;
+                }
+
                 ShowMenu();
                 string choice = (Console.ReadLine() ?? "").Trim();
                 Console.WriteLine();
@@ -70,6 +97,7 @@ namespace Labka_14.Goloveii
                     case "11": ShowSummary(); Pause(); break;
                     case "12": CategoryMenu(); Pause(); break;
                     case "13": CodesMenu(); Pause(); break;
+                    case "15": Logout(); Pause(); break;
                     case "0": running = false; ShowGoodbye(); break;
                     default: ShowUnknownChoice(); Pause(); break;
                 }
@@ -78,7 +106,7 @@ namespace Labka_14.Goloveii
 
         static void ShowMenu()
         {
-            Console.WriteLine("=== Піцерія: меню ===");
+            Console.WriteLine($"=== Піцерія: меню === ({logins[currentUser]}, {roles[currentUser]})");
             Console.WriteLine("1 — показати всі записи");
             Console.WriteLine("2 — додати запис");
             Console.WriteLine("3 — знайти за умовою");
@@ -92,6 +120,7 @@ namespace Labka_14.Goloveii
             Console.WriteLine("11 — підсумки");
             Console.WriteLine("12 — довідник розмірів");
             Console.WriteLine("13 — дослід: коди символів");
+            Console.WriteLine("15 — вийти з облікового запису");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -152,6 +181,181 @@ namespace Labka_14.Goloveii
             }
 
             Console.WriteLine($"\nСимволів: {symbols} (Length: {text.Length}), байтів у UTF-8: {Encoding.UTF8.GetByteCount(text)}");
+        }
+
+        // ---------- Користувачі ----------
+        // Навчальний відбиток пароля: множення на 31 робить «абв» і «вба» різними.
+        // Переповнення int тут допустиме: число просто «обертається».
+        static int PasswordHash(string password)
+        {
+            int hash = 7;
+            for (int i = 0; i < password.Length; i++)
+            {
+                hash = hash * 31 + (int)password[i];
+            }
+            return hash;
+        }
+
+        // Пароль без показу: замість символів — зірочки; Backspace стирає останній символ
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = "";
+
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true); // true — не показувати клавішу
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b"); // крок назад, пробіл поверх зірочки, ще крок назад
+                    }
+                    continue;
+                }
+
+                if (char.IsControl(key.KeyChar)) continue; // Tab, Esc та інші службові клавіші
+
+                password += key.KeyChar;
+                Console.Write("*");
+            }
+        }
+
+        // Пошук користувача за логіном без урахування регістру; -1, якщо немає
+        static int FindUserByLogin(string login)
+        {
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(logins[i], login, StringComparison.OrdinalIgnoreCase)) return i;
+            }
+            return -1;
+        }
+
+        // Єдине місце, де заповнюються шість масивів користувачів
+        static bool StoreUser(string login, int hash, string fullName, string role)
+        {
+            if (userCount == UserCapacity) return false;
+
+            userIds[userCount] = nextUserId;
+            logins[userCount] = login;
+            hashes[userCount] = hash;
+            fullNames[userCount] = fullName;
+            roles[userCount] = role;
+            userActive[userCount] = true;
+
+            userCount++;
+            nextUserId++;
+            return true;
+        }
+
+        // Порожнє сховище: програма створює першого адміністратора; пароль він придумує сам
+        static void CreateFirstAdmin()
+        {
+            if (userCount > 0) return;
+
+            Console.WriteLine("Сховище користувачів порожнє: створюється адміністратор (логін admin).");
+            string password;
+            while (true)
+            {
+                password = ReadPassword("Придумайте пароль адміністратора: ");
+                if (password.Length >= MinPasswordLength) break;
+                Console.WriteLine("Пароль закороткий.");
+            }
+
+            StoreUser("admin", PasswordHash(password), "Адміністратор", RoleAdmin);
+            Console.WriteLine("Адміністратора створено.");
+            Pause();
+        }
+
+        // Початковий екран; false — вийти з програми
+        static bool StartScreen()
+        {
+            Console.WriteLine("=== Вхід у застосунок ===");
+            Console.WriteLine("1 — увійти");
+            Console.WriteLine("2 — зареєструватися");
+            Console.WriteLine("0 — вихід");
+            int choice = ReadInt("Ваш вибір: ", 0, 2);
+            Console.WriteLine();
+
+            if (choice == 0)
+            {
+                ShowGoodbye();
+                return false;
+            }
+
+            if (choice == 1)
+            {
+                int index = Login();
+                if (index >= 0)
+                {
+                    currentUser = index;
+                    Console.WriteLine($"Вітаємо, {fullNames[index]} ({roles[index]}).");
+                }
+            }
+            else
+            {
+                Register();
+            }
+
+            Pause();
+            return true;
+        }
+
+        // Реєстрація: роль завжди «користувач», обирати її не можна
+        static bool Register()
+        {
+            if (userCount == UserCapacity)
+            {
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
+            }
+
+            string login = ReadText("Логін: ", 3, 20, KindLogin);
+            if (FindUserByLogin(login) >= 0) // Логін унікальний без урахування регістру
+            {
+                Console.WriteLine("Такий логін уже зайнятий.");
+                return false;
+            }
+
+            string password = ReadPassword("Пароль: ");
+            if (password.Length < MinPasswordLength)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return false;
+            }
+
+            string fullName = ReadText("Прізвище та ім'я: ", 2, 40, KindName);
+            StoreUser(login, PasswordHash(password), fullName, RoleUser);
+            Console.WriteLine($"Користувача {login} створено.");
+            return true;
+        }
+
+        // Вхід: повертає індекс користувача або -1; одне повідомлення на обидві помилки,
+        // щоб сторонній не міг з'ясувати, які логіни існують
+        static int Login()
+        {
+            string login = ReadText("Логін: ", 1, 20);
+            string password = ReadPassword("Пароль: ");
+            int hash = PasswordHash(password); // Порівнюємо відбитки, а не паролі
+
+            int index = FindUserByLogin(login);
+            if (index >= 0 && hashes[index] == hash && userActive[index]) return index;
+
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
+        }
+
+        static void Logout()
+        {
+            currentUser = -1;
+            Console.WriteLine("Ви вийшли з облікового запису.");
         }
 
         // ---------- Запис у сховище ----------
@@ -448,7 +652,20 @@ namespace Labka_14.Goloveii
                 return "Помилка: лише літери, пробіли, дефіси й апострофи, щонайменше дві літери.";
             if (kind == KindComposition && !LooksLikeComposition(value))
                 return "Помилка: лише літери, пробіли, коми, крапки, дефіси й апострофи.";
+            if (kind == KindLogin && !LooksLikeLogin(value))
+                return "Помилка: логін — лише літери, цифри й підкреслення.";
             return "";
+        }
+
+        // Логін: літери, цифри, підкреслення
+        static bool LooksLikeLogin(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (!char.IsLetterOrDigit(c) && c != '_') return false;
+            }
+            return true;
         }
 
         // Обрізає задовге значення з «…» і доповнює закоротке пробілами до width
@@ -956,7 +1173,7 @@ namespace Labka_14.Goloveii
             }
 
             PrintHeader();
-            for (int i = 0; i < count; i++) PrintRow(i); 
+            for (int i = 0; i < count; i++) PrintRow(i); // До count, а не до Capacity
             Console.WriteLine($"\nЗаписів: {count}.");
             Console.WriteLine($"Середній чек: {CalculateAverageCheck(prices, count):F2} грн.");
         }

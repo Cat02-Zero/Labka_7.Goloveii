@@ -92,11 +92,13 @@ namespace Labka_14.Goloveii
                     case "7":
                     case "8":
                     case "9":
-                        ShowNotReady(); Pause(); break;
+                        if (RequireAdmin()) ShowNotReady();
+                        Pause(); break;
                     case "10": FillDemo(); Pause(); break;
                     case "11": ShowSummary(); Pause(); break;
                     case "12": CategoryMenu(); Pause(); break;
                     case "13": CodesMenu(); Pause(); break;
+                    case "14": ChangePassword(); Pause(); break;
                     case "15": Logout(); Pause(); break;
                     case "0": running = false; ShowGoodbye(); break;
                     default: ShowUnknownChoice(); Pause(); break;
@@ -104,22 +106,32 @@ namespace Labka_14.Goloveii
             }
         }
 
+        // Меню залежить від ролі: звичайний користувач бачить лише перегляд, пошук і звіти
         static void ShowMenu()
         {
+            bool admin = IsAdmin();
+
             Console.WriteLine($"=== Піцерія: меню === ({logins[currentUser]}, {roles[currentUser]})");
             Console.WriteLine("1 — показати всі записи");
-            Console.WriteLine("2 — додати запис");
+            if (admin) Console.WriteLine("2 — додати запис");
             Console.WriteLine("3 — знайти за умовою");
-            Console.WriteLine("4 — змінити запис");
-            Console.WriteLine("5 — видалити запис");
+            if (admin)
+            {
+                Console.WriteLine("4 — змінити запис");
+                Console.WriteLine("5 — видалити запис");
+            }
             Console.WriteLine("6 — зведена таблиця");
-            Console.WriteLine("7 — зберегти у файл");
-            Console.WriteLine("8 — завантажити з файлу");
-            Console.WriteLine("9 — експорт у CSV");
-            Console.WriteLine("10 — заповнити тестовими даними");
+            if (admin)
+            {
+                Console.WriteLine("7 — зберегти у файл");
+                Console.WriteLine("8 — завантажити з файлу");
+                Console.WriteLine("9 — експорт у CSV");
+                Console.WriteLine("10 — заповнити тестовими даними");
+            }
             Console.WriteLine("11 — підсумки");
-            Console.WriteLine("12 — довідник розмірів");
+            if (admin) Console.WriteLine("12 — довідник розмірів");
             Console.WriteLine("13 — дослід: коди символів");
+            Console.WriteLine("14 — змінити пароль");
             Console.WriteLine("15 — вийти з облікового запису");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
@@ -358,6 +370,54 @@ namespace Labka_14.Goloveii
             Console.WriteLine("Ви вийшли з облікового запису.");
         }
 
+        // ---------- Ролі ----------
+        static bool IsAdmin()
+        {
+            return currentUser >= 0 && roles[currentUser] == RoleAdmin;
+        }
+
+        // Перевірка прав усередині методів: сховати пункт меню — не те саме, що заборонити дію
+        static bool RequireAdmin()
+        {
+            if (IsAdmin()) return true;
+            Console.WriteLine("Недостатньо прав: дія доступна лише адміністратору.");
+            return false;
+        }
+
+        // Зміна пароля: поточний, потім двічі новий
+        static void ChangePassword()
+        {
+            if (currentUser < 0)
+            {
+                Console.WriteLine("Спершу потрібно увійти.");
+                return;
+            }
+
+            string old = ReadPassword("Поточний пароль: ");
+            if (PasswordHash(old) != hashes[currentUser])
+            {
+                Console.WriteLine("Неправильний поточний пароль.");
+                return;
+            }
+
+            string first = ReadPassword("Новий пароль: ");
+            if (first.Length < MinPasswordLength)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return;
+            }
+
+            string second = ReadPassword("Повторіть новий пароль: ");
+            if (first != second)
+            {
+                Console.WriteLine("Паролі не збігаються, пароль не змінено.");
+                return;
+            }
+
+            hashes[currentUser] = PasswordHash(first);
+            Console.WriteLine("Пароль змінено.");
+        }
+
         // ---------- Запис у сховище ----------
         // Єдине місце, де заповнюються всі сім масивів
         static bool Store(string name, int sizeId, double price, int prepTime, string composition, bool isVegetarian)
@@ -379,6 +439,7 @@ namespace Labka_14.Goloveii
 
         static void AddItem()
         {
+            if (!RequireAdmin()) return; // Захист у самому методі, а не лише прихований пункт меню
             if (count == Capacity)
             {
                 Console.WriteLine("Сховище заповнене, місця немає.");
@@ -406,6 +467,7 @@ namespace Labka_14.Goloveii
         // Готові записи без запитань; розміри беруться з довідника за назвою
         static void FillDemo()
         {
+            if (!RequireAdmin()) return; // Захист у самому методі, а не лише прихований пункт меню
             int small = EnsureCategory("Мала");
             int medium = EnsureCategory("Середня");
             int large = EnsureCategory("Велика");
@@ -490,6 +552,7 @@ namespace Labka_14.Goloveii
 
         static void CategoryMenu()
         {
+            if (!RequireAdmin()) return; // Захист у самому методі, а не лише прихований пункт меню
             Console.WriteLine("=== Довідник розмірів ===");
             Console.WriteLine("1 — показати всі");
             Console.WriteLine("2 — додати розмір");
@@ -509,6 +572,7 @@ namespace Labka_14.Goloveii
 
         static void AddCategory()
         {
+            if (!RequireAdmin()) return; // Захист у самому методі, а не лише прихований пункт меню
             if (catCount == CatCapacity)
             {
                 Console.WriteLine("Довідник заповнений.");
@@ -545,6 +609,7 @@ namespace Labka_14.Goloveii
         // Вимкнення й повернення розміру: позиція не видаляється, а лише змінює прапорець
         static void SetCategoryActive(bool active)
         {
+            if (!RequireAdmin()) return; // Захист у самому методі, а не лише прихований пункт меню
             if (catCount == 0)
             {
                 Console.WriteLine("Довідник порожній.");
@@ -921,6 +986,7 @@ namespace Labka_14.Goloveii
         // ---------- Зміна запису ----------
         static void EditItem()
         {
+            if (!RequireAdmin()) return; // Захист у самому методі, а не лише прихований пункт меню
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
@@ -949,6 +1015,7 @@ namespace Labka_14.Goloveii
         // ---------- Видалення зі зсувом ----------
         static void DeleteItem()
         {
+            if (!RequireAdmin()) return; // Захист у самому методі, а не лише прихований пункт меню
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");

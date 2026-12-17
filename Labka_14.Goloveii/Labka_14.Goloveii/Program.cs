@@ -1245,4 +1245,4 @@ namespace Labka_14.Goloveii
             Console.WriteLine($"Середній чек: {CalculateAverageCheck(prices, count):F2} грн.");
         }
     }
-}
+} 

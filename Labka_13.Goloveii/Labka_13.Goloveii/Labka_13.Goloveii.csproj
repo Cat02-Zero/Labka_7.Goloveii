@@ -7,4 +7,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Include="C:\Users\user\Desktop\Labka_13.Goloveii" Link="Labka_13.Goloveii" />
+    <Compile Include="C:\Users\user\Desktop\Labka_13.Goloveii.CS" Link="Labka_13.Goloveii.CS" />
+  </ItemGroup>
+
 </Project>
